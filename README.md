@@ -53,6 +53,8 @@ Common options:
 | `--language zh` | Force a language (default: auto-detect) |
 | `--multilingual` | Re-detect the language every 30 s, for mixed-language audio |
 | `--traditional-chinese` | Write Mandarin in Traditional characters (Whisper defaults to Simplified) |
+| `--speakers` | Label who is speaking (`Speaker A`, `B`, ...); see "Speaker labels" below |
+| `--num-speakers N` | With `--speakers`, the number of speakers if you know it |
 | `--prompt TEXT` | Hint for Whisper, such as names or jargon |
 | `--model base` / `large-v3-turbo` | Faster / more accurate (default `small`) |
 | `--whisper-device cuda` | Use an NVIDIA GPU (needs CUDA 12 and cuDNN 9) |
@@ -62,6 +64,16 @@ Common options:
 | `--discard-audio` | Delete the recorded WAV after analysis |
 
 The report is printed to the screen and also saved as `report.md` and `result.json` (UTF-8) in a temp folder. The 20 most recent captures are kept.
+
+## Speaker labels (optional)
+
+`--speakers` uses [pyannote](https://huggingface.co/pyannote/speaker-diarization-community-1) to tell voices apart. One-time setup:
+
+1. Create a free [Hugging Face](https://huggingface.co) account.
+2. Open the [model page](https://huggingface.co/pyannote/speaker-diarization-community-1), fill in the short form and accept the conditions.
+3. Create a **Read** token at <https://huggingface.co/settings/tokens> and store it in the `HF_TOKEN` environment variable (Windows: `setx HF_TOKEN "hf_..."`, then restart your terminal or app). Never commit the token.
+
+The first run installs PyTorch (about 1 GB). Labels are letters, not names, and quick hand-overs between speakers can be mislabelled.
 
 ## Platforms
 

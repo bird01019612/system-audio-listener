@@ -60,6 +60,9 @@ that cannot show the language), read `report.md` instead.
      from the level, loudness timeline and spectrum (and the spectrogram image if you made
      one: open it with the Read tool). Say plainly that you cannot name a specific song from
      this.
+   - Speaker letters only say which lines share a voice; they are not names. Map a letter to a
+     name only when the audio says so (for example a self-introduction), and mention that quick
+     hand-overs between speakers can be mislabelled.
 4. **Answer the actual question** (summary, quote, translation, "yes, sound is coming out",
    ...). Mention the saved files only when they help.
 
@@ -80,6 +83,8 @@ that cannot show the language), read `report.md` instead.
 | `--language CODE` | Force `zh`, `en`, `ja`, ... when auto-detection is wrong (short clips) |
 | `--multilingual` | Re-detect the language every 30 s, for mixed-language audio |
 | `--traditional-chinese` | Whisper writes Mandarin in Simplified characters; pass this when the user asks for Traditional characters |
+| `--speakers` | Label each line `Speaker A`, `B`, ... (who said what). Use when the user asks who is speaking, or for meetings and group talks. Needs the `HF_TOKEN` environment variable and the model's terms accepted (see README); if it fails, the transcript still comes back without labels and the reason is printed. First use installs PyTorch (about 1 GB) |
+| `--num-speakers N` | With `--speakers`, when the number of speakers is known |
 | `--prompt TEXT` | Hint for names or jargon |
 | `--model NAME` | `base` = faster, `large-v3-turbo` = most accurate but slower (default `small`) |
 | `--whisper-device cuda` | NVIDIA GPU; needs CUDA 12 and cuDNN 9 installed, otherwise stay on CPU |

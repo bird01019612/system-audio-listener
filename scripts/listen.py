@@ -30,6 +30,7 @@ import json
 import math
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -466,6 +467,44 @@ def run_whisper(audio_16k: np.ndarray, args) -> dict:
     }
 
 
+
+# --------------------------------------------------------------------------- speakers
+
+def add_speakers(transcript: dict, audio_16k: np.ndarray, args) -> None:
+    """Label each transcript segment with a speaker letter using scripts/diarize.py."""
+    if not transcript["segments"]:
+        return
+    script = Path(__file__).with_name("diarize.py")
+    eprint("Finding who speaks when (first use installs PyTorch and downloads the model)...")
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = Path(tmp) / "mono16k.wav"
+        write_wav(wav, audio_16k.reshape(-1, 1), 16000)
+        cmd = [str(script), str(wav)]
+        if args.num_speakers:
+            cmd += ["--num-speakers", str(args.num_speakers)]
+        uv = shutil.which("uv")
+        cmd = [uv, "run", "--quiet"] + cmd if uv else [sys.executable] + cmd
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
+                              errors="replace")
+    if proc.returncode != 0:
+        msg = (proc.stderr.strip().splitlines() or ["unknown error"])[-1]
+        eprint(f"Speaker labels skipped: {msg}")
+        transcript["speaker_error"] = msg
+        return
+    turns = json.loads(proc.stdout.strip().splitlines()[-1])["turns"]
+    letters: dict[str, str] = {}
+    for seg in transcript["segments"]:
+        best, best_overlap = None, 0.0
+        for t in turns:
+            overlap = min(seg["end"], t["end"]) - max(seg["start"], t["start"])
+            if overlap > best_overlap:
+                best, best_overlap = t["speaker"], overlap
+        if best is not None:
+            if best not in letters:
+                letters[best] = chr(ord("A") + len(letters)) if len(letters) < 26 else best
+            seg["speaker"] = letters[best]
+    transcript["speakers"] = len(letters)
+
 # --------------------------------------------------------------------------- report
 
 def render_report(res: dict) -> str:
@@ -505,7 +544,8 @@ def render_report(res: dict) -> str:
             for s in tr["segments"]:
                 flag = "  [low confidence]" if s["low_confidence"] else ""
                 lng = f" ({s['language']})" if s.get("language") and s["language"] != lang else ""
-                lines.append(f"[{fmt_ts(s['start'])} - {fmt_ts(s['end'])}]{lng} {s['text']}{flag}")
+                who = f" Speaker {s['speaker']}:" if s.get("speaker") else ""
+                lines.append(f"[{fmt_ts(s['start'])} - {fmt_ts(s['end'])}]{lng}{who} {s['text']}{flag}")
         elif a.get("verdict") in ("digital_silence", "empty"):
             lines.append("## Transcript")
             lines.append("")
@@ -574,7 +614,10 @@ def cmd_listen(args) -> int:
                                  "language_probability": None, "speech_seconds": 0.0,
                                  "segments": [], "text": "", "seconds_taken": 0.0}
         else:
-            res["transcript"] = run_whisper(load_audio_16k(wav), args)
+            audio_16k = load_audio_16k(wav)
+            res["transcript"] = run_whisper(audio_16k, args)
+            if args.speakers:
+                add_speakers(res["transcript"], audio_16k, args)
     if args.discard_audio:
         wav.unlink(missing_ok=True)
         res["files"].pop("audio")
@@ -596,6 +639,8 @@ def cmd_transcribe(args) -> int:
         res["files"]["spectrogram"] = str(png)
     if not args.no_transcribe:
         res["transcript"] = run_whisper(mono, args)
+        if args.speakers:
+            add_speakers(res["transcript"], mono, args)
     finish(res, out, args.json)
     return 0
 
@@ -612,6 +657,10 @@ def add_whisper_args(p: argparse.ArgumentParser) -> None:
                    help="re-detect the language for every 30 s chunk (mixed-language audio)")
     g.add_argument("--traditional-chinese", action="store_true",
                    help="write Mandarin in Traditional characters (Whisper defaults to Simplified)")
+    g.add_argument("--speakers", action="store_true",
+                   help="label who is speaking (Speaker A, B, ...); needs HF_TOKEN, see README")
+    g.add_argument("--num-speakers", type=int, default=None,
+                   help="with --speakers: the number of speakers, if known")
     g.add_argument("--prompt", default=None,
                    help="hint text for Whisper, such as names or jargon")
     g.add_argument("--no-vad", action="store_true",
