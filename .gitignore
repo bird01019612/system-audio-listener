@@ -1,0 +1,15 @@
+# Test cases for skill development (need a local audio harness)
+evals/
+
+# Recordings and generated output
+*.wav
+*.mp3
+*.flac
+spectrogram.png
+report.md
+result.json
+
+# Python
+__pycache__/
+*.pyc
+.venv/
