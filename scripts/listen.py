@@ -46,6 +46,10 @@ import numpy as np
 SILENCE_DB = -50.0          # frames quieter than this count as silent
 SPARK = "▁▂▃▄▅▆▇█"
 KEEP_CAPTURES = 20          # captures kept in the default temp folder
+# A Traditional Chinese sentence ("The following sentences are in Traditional Chinese.")
+# given to Whisper as its initial prompt; it makes Whisper write Mandarin in
+# Traditional rather than Simplified characters.
+TRADITIONAL_HINT = "以下是繁體中文的句子。"
 DEFAULT_ROOT = Path(tempfile.gettempdir()) / "system-audio-listener"
 
 
@@ -423,8 +427,10 @@ def run_whisper(audio_16k: np.ndarray, args) -> dict:
                    condition_on_previous_text=False)
     if args.multilingual:
         options["multilingual"] = True
-    if args.prompt:
-        options["initial_prompt"] = args.prompt
+    prompt = " ".join(p for p in (TRADITIONAL_HINT if args.traditional_chinese else None,
+                                  args.prompt) if p)
+    if prompt:
+        options["initial_prompt"] = prompt
     eprint(f"Transcribing with Whisper '{args.model}' on {args.whisper_device}...")
     segments, info = model.transcribe(audio_16k, **options)
 
@@ -435,7 +441,7 @@ def run_whisper(audio_16k: np.ndarray, args) -> dict:
             continue
         # Whisper's own compression_ratio covers the whole 30 s window, so audio that
         # legitimately repeats (a looping announcement) would be flagged; measure
-        # repetition inside this segment's text instead (catches "謝謝謝謝謝..." loops).
+        # repetition inside this segment's text instead (catches "thank you thank you..." loops).
         low_conf = (s.avg_logprob < -1.0
                     or (s.no_speech_prob > 0.6 and s.avg_logprob < -0.6)
                     or text_repetition(text) > 2.4)
@@ -604,8 +610,10 @@ def add_whisper_args(p: argparse.ArgumentParser) -> None:
                    help="force a language code such as zh, en, ja (default: auto-detect)")
     g.add_argument("--multilingual", action="store_true",
                    help="re-detect the language for every 30 s chunk (mixed-language audio)")
+    g.add_argument("--traditional-chinese", action="store_true",
+                   help="write Mandarin in Traditional characters (Whisper defaults to Simplified)")
     g.add_argument("--prompt", default=None,
-                   help="hint text for Whisper: names, jargon, or the script to write in")
+                   help="hint text for Whisper, such as names or jargon")
     g.add_argument("--no-vad", action="store_true",
                    help="do not skip non-speech parts before transcribing")
     g.add_argument("--whisper-device", default="cpu", choices=["cpu", "cuda"],

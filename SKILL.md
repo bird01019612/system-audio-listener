@@ -1,6 +1,6 @@
 ---
 name: system-audio-listener
-description: Lets Claude hear what the computer is playing. Records the system audio output (speaker/headphone loopback - videos, online meetings, livestreams, music, games, any app) or a microphone, then returns a timestamped transcript in whatever language is spoken, plus loudness/spectrum facts and an optional spectrogram image. Use this whenever the user wants Claude to listen to, hear, transcribe, caption, summarize, translate or identify audio playing on their computer, even if they never say "record" or "loopback" - e.g. "what is this video saying", "幫我聽一下現在電腦在播什麼", "把這段會議講的重點記下來", "is any sound coming out of my speakers", "這首歌是什麼語言", "listen for 30 seconds". Also use it to transcribe a local audio/video file or to find out which output device the sound is going to.
+description: Lets Claude hear what the computer is playing. Records the system audio output (speaker/headphone loopback - videos, online meetings, livestreams, music, games, any app) or a microphone, then returns a timestamped transcript in whatever language is spoken, plus loudness/spectrum facts and an optional spectrogram image. Use this whenever the user wants Claude to listen to, hear, transcribe, caption, summarize, translate or identify audio playing on their computer, even if they never say "record" or "loopback" - e.g. "what is this video saying", "tell me what's playing on my computer right now", "write down the key points of this meeting", "is any sound coming out of my speakers", "what language is this song in", "listen for 30 seconds" (in any language the user writes in). Also use it to transcribe a local audio/video file or to find out which output device the sound is going to.
 ---
 
 # System audio listener
@@ -53,7 +53,8 @@ that cannot show the language), read `report.md` instead.
      stays in the spoken language. Quote it in that language; translate or summarize only
      as the user asks, and talk to the user in their own language.
    - Lines tagged `[low confidence]` are likely Whisper hallucinations, which happen on music
-     and noise (typical ones: "Thanks for watching", "請不吝點讚訂閱", "字幕由...提供"). Do not
+     and noise (typical ones: "Thanks for watching", "please like and subscribe", "subtitles
+     by ...", and the same phrases in other languages). Do not
      present them as things that were said unless the context backs them up.
    - `No speech detected` while sound is present -> music, effects or ambience. Describe it
      from the level, loudness timeline and spectrum (and the spectrogram image if you made
@@ -78,7 +79,8 @@ that cannot show the language), read `report.md` instead.
 | `--source mic` | Record a microphone instead of the speakers; only when the user asks for it |
 | `--language CODE` | Force `zh`, `en`, `ja`, ... when auto-detection is wrong (short clips) |
 | `--multilingual` | Re-detect the language every 30 s, for mixed-language audio |
-| `--prompt TEXT` | Hint for names or jargon. Whisper writes Mandarin in Simplified characters; if the user asks for Traditional characters, pass `--prompt "以下是繁體中文的句子。"` |
+| `--traditional-chinese` | Whisper writes Mandarin in Simplified characters; pass this when the user asks for Traditional characters |
+| `--prompt TEXT` | Hint for names or jargon |
 | `--model NAME` | `base` = faster, `large-v3-turbo` = most accurate but slower (default `small`) |
 | `--whisper-device cuda` | NVIDIA GPU; needs CUDA 12 and cuDNN 9 installed, otherwise stay on CPU |
 | `--no-transcribe` | Only measure the sound (fast, no model) |

@@ -1,81 +1,80 @@
 # system-audio-listener
 
-讓 AI「聽得到」電腦正在播放的聲音。這是一個 [Claude](https://claude.ai) skill，也可以當一般的命令列工具使用。
+Let an AI hear what your computer is playing. This is a [Claude](https://claude.ai) skill, and it also works as a plain command-line tool.
 
-它會錄下電腦輸出裝置正在播放的聲音（喇叭／耳機的 loopback：影片、線上會議、直播、音樂、遊戲……任何程式），接著：
+It records whatever an output device is playing (speaker or headphone loopback: videos, online meetings, livestreams, music, games, any app), then:
 
-- 用本機的 Whisper 模型（[faster-whisper](https://github.com/SYSTRAN/faster-whisper)）把語音轉成**有時間戳的逐字稿**，自動偵測語言，聽到什麼語言就寫成什麼語言
-- 量測音量、安靜比例、各頻段能量，判斷「到底有沒有聲音」
-- 需要時輸出頻譜圖（spectrogram），讓 AI 也能「看」音樂或雜音
+- transcribes speech with a local Whisper model ([faster-whisper](https://github.com/SYSTRAN/faster-whisper)) into a **timestamped transcript**, auto-detecting the language and keeping the words in the language that was spoken
+- measures loudness, how much of the time was silent and how the energy splits across frequency bands, so it can tell whether anything is playing at all
+- optionally saves a spectrogram image, so the AI can also "look at" music or noise
 
-所有錄音與辨識都在你的電腦上完成，不會上傳到任何地方。
+Recording and speech recognition both run on your own computer. Nothing is uploaded.
 
-*English: a Claude skill / CLI that records what your computer is playing (speaker loopback) and returns a local Whisper transcript in the spoken language, loudness and spectrum facts, and an optional spectrogram. Everything runs locally.*
+## Installation
 
-## 安裝
+Requires [uv](https://docs.astral.sh/uv/), which sets up Python 3.12 and the packages automatically.
 
-需要 [uv](https://docs.astral.sh/uv/)（會自動準備 Python 3.12 與套件）。
-
-**Claude Code**（個人 skill）：
+**Claude Code** (personal skill):
 
 ```bash
 git clone https://github.com/bird01019612/system-audio-listener.git ~/.claude/skills/system-audio-listener
 ```
 
-Windows PowerShell：
+Windows PowerShell:
 
 ```powershell
 git clone https://github.com/bird01019612/system-audio-listener.git "$HOME\.claude\skills\system-audio-listener"
 ```
 
-之後直接跟 Claude 說「幫我聽一下現在電腦在播什麼」、「把這段會議講的重點記下來」之類的話就會用到它。要更新：在該資料夾執行 `git pull`。
+Then just ask Claude things like "what is this video saying?" or "write down the key points of this meeting". To update, run `git pull` in that folder.
 
-**Claude 應用程式**：把這個資料夾壓成 zip（或 `.skill`）後，在 Claude 的 Skills 設定頁上傳。注意：錄音必須在你自己的電腦上執行，雲端環境沒有你的音效卡。
+**Claude apps**: zip this folder (or package it as a `.skill` file) and upload it on Claude's Skills settings page. Recording has to run on your own computer; a cloud environment has no access to your sound card.
 
-## 直接當命令列工具使用
+## Using it from the command line
 
 ```bash
-uv run scripts/listen.py devices                          # 列出輸出裝置與麥克風
-uv run scripts/listen.py listen --seconds 20              # 錄 20 秒預設喇叭的聲音並轉文字
+uv run scripts/listen.py devices                          # list output devices and microphones
+uv run scripts/listen.py listen --seconds 20              # record 20 s from the default output and transcribe it
 uv run scripts/listen.py listen --device HDMI --seconds 30 --spectrogram
-uv run scripts/listen.py listen --seconds 60 --stop-on-silence 2   # 聲音結束 2 秒後自動停止
-uv run scripts/listen.py transcribe meeting.mp4           # 轉錄現有的影音檔
+uv run scripts/listen.py listen --seconds 60 --stop-on-silence 2   # stop 2 s after the sound ends
+uv run scripts/listen.py transcribe meeting.mp4           # transcribe an existing audio or video file
 ```
 
-第一次執行會下載套件（約 200 MB）和 Whisper `small` 模型（約 0.5 GB），之後幾秒就能啟動。
+The first run downloads the packages (about 200 MB) and the Whisper `small` model (about 0.5 GB). After that it starts in a few seconds.
 
-常用選項：
+Common options:
 
-| 選項 | 說明 |
+| Option | Description |
 |---|---|
-| `--seconds N` | 錄音長度（搭配 `--stop-on-silence` 時為上限），預設 15 |
-| `--stop-on-silence S` | 聽到聲音後，安靜 S 秒就停止 |
-| `--device 名稱` | 輸出裝置名稱的一部分（見 `devices`），預設為系統預設裝置 |
-| `--source mic` | 改錄麥克風 |
-| `--language zh` | 強制語言（預設自動偵測） |
-| `--multilingual` | 中英混雜時，每 30 秒重新偵測語言 |
-| `--prompt "以下是繁體中文的句子。"` | 給 Whisper 的提示；這句可讓中文以繁體字輸出 |
-| `--model base / large-v3-turbo` | 更快／更準（預設 `small`） |
-| `--whisper-device cuda` | 使用 NVIDIA GPU（需安裝 CUDA 12 與 cuDNN 9） |
-| `--spectrogram` | 另存頻譜圖 `spectrogram.png` |
-| `--no-transcribe` | 只量測聲音，不做語音辨識 |
-| `--json` | 以 JSON 輸出 |
-| `--discard-audio` | 分析完刪除錄下的 WAV |
+| `--seconds N` | Recording length, or the maximum when used with `--stop-on-silence` (default 15) |
+| `--stop-on-silence S` | Once sound has been heard, stop after S seconds of silence |
+| `--device NAME` | Part of an output device name (see `devices`); default is the system default |
+| `--source mic` | Record a microphone instead |
+| `--language zh` | Force a language (default: auto-detect) |
+| `--multilingual` | Re-detect the language every 30 s, for mixed-language audio |
+| `--traditional-chinese` | Write Mandarin in Traditional characters (Whisper defaults to Simplified) |
+| `--prompt TEXT` | Hint for Whisper, such as names or jargon |
+| `--model base` / `large-v3-turbo` | Faster / more accurate (default `small`) |
+| `--whisper-device cuda` | Use an NVIDIA GPU (needs CUDA 12 and cuDNN 9) |
+| `--spectrogram` | Also save `spectrogram.png` |
+| `--no-transcribe` | Only measure the sound, no speech recognition |
+| `--json` | Print JSON instead of the text report |
+| `--discard-audio` | Delete the recorded WAV after analysis |
 
-輸出會印在畫面上，並另存 `report.md`、`result.json`（UTF-8）到暫存資料夾（只保留最近 20 次）。
+The report is printed to the screen and also saved as `report.md` and `result.json` (UTF-8) in a temp folder. The 20 most recent captures are kept.
 
-## 支援平台
+## Platforms
 
-- **Windows**：直接可用（WASAPI loopback）。
-- **Linux**：PulseAudio 或 PipeWire（pipewire-pulse）。
-- **macOS**：系統沒有內建 loopback，需先安裝 [BlackHole](https://github.com/ExistentialAudio/BlackHole) 等虛擬音訊裝置，把輸出導過去後用 `listen --source mic --device BlackHole`。
+- **Windows**: works out of the box (WASAPI loopback).
+- **Linux**: PulseAudio or PipeWire (pipewire-pulse).
+- **macOS**: there is no built-in loopback. Install a virtual audio device such as [BlackHole](https://github.com/ExistentialAudio/BlackHole), route the output to it, then use `listen --source mic --device BlackHole`.
 
-## 隱私
+## Privacy
 
-- 錄音只寫到本機暫存資料夾，語音辨識也在本機執行。
-- 只有在你要求時才會錄麥克風。
-- 請只在你有權錄製的內容上使用（例如會議前先取得與會者同意）。
+- Recordings are written only to a local temp folder, and speech recognition runs locally.
+- The microphone is recorded only when you ask for it.
+- Only record content you have the right to record (for example, get the participants' consent before recording a meeting).
 
-## 授權
+## License
 
 MIT
